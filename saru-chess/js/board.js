@@ -123,6 +123,7 @@
       }
       for (const sq in leftover) {
         const el = leftover[sq];
+        if (!animate) { el.remove(); continue; }
         el.classList.add('gone');
         setTimeout(() => el.remove(), 200);
       }

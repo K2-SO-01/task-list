@@ -1,23 +1,17 @@
 // 画面の切り替えと進み具合の保存
 (function () {
   const KEY = 'saruchess.v1';
-  const PLAN = [
-    { no: 1, short: 'ルール' },
-    { no: 2, short: '序盤の型' },
-    { no: 3, short: '罠' },
-    { no: 4, short: '戦術' },
-    { no: 5, short: '勝ち切る' },
-    { no: 6, short: '実戦' },
-  ];
 
   // ---- 保存 ----
   let saved = { done: {} };
   try { saved = JSON.parse(localStorage.getItem(KEY)) || saved; } catch (e) { /* 保存できない環境でも動かす */ }
   if (!saved.done) saved.done = {};
+  if (!saved.games) saved.games = {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* noop */ } };
 
   const $ = (id) => document.getElementById(id);
-  const chapters = window.CHAPTERS;
+  const chapters = window.CHAPTERS.slice().sort((a, b) => a.no - b.no);
+  const PLAN = chapters.map((c) => ({ no: c.no, short: c.short }));
   const chapterDone = (ch) => ch.lessons.filter((l) => saved.done[l.id]).length;
   const chapterOf = (lessonId) => chapters.find((c) => c.lessons.some((l) => l.id === lessonId));
 
@@ -61,7 +55,12 @@
       const d = chapterDone(ch);
       const items = ch.lessons.map((l, i) => {
         const st = saved.done[l.id] ? 'done' : cur && cur.id === l.id ? 'now' : '';
-        return `<li><button class="lesson ${st}" data-id="${l.id}"><span class="mark"></span><span class="lt">${i + 1}. ${l.title}</span><span class="ld">${l.desc}</span></button></li>`;
+        let desc = l.desc;
+        if (l.kind === 'game') {
+          const st2 = saved.games[l.level];
+          if (st2) desc += `（${st2.w}勝${st2.l}敗${st2.d ? st2.d + '分' : ''}）`;
+        }
+        return `<li><button class="lesson ${st}" data-id="${l.id}"><span class="mark"></span><span class="lt">${i + 1}. ${l.title}</span><span class="ld">${desc}</span></button></li>`;
       }).join('');
       return `<section class="chap"><h2><span class="cno">${ch.no}</span>${ch.title}<span class="count">${d}/${ch.lessons.length}</span></h2>
         <div class="bar"><i style="width:${(d / ch.lessons.length) * 100}%"></i></div><ol class="lessons">${items}</ol></section>`;
@@ -73,6 +72,7 @@
   function show(view) {
     $('home').hidden = view !== 'home';
     $('play').hidden = view !== 'play';
+    $('game').hidden = view !== 'game';
     window.scrollTo(0, 0);
   }
 
@@ -88,9 +88,26 @@
   };
   const runner = new Runner(board, ui);
 
+  // ---- 実戦 ----
+  const game = new Game((level, result) => {
+    const st = saved.games[level] || (saved.games[level] = { w: 0, l: 0, d: 0 });
+    st[{ win: 'w', lose: 'l', draw: 'd' }[result]]++;
+    if (result === 'win') {
+      chapters.find((c) => c.id === 'play').lessons.forEach((l) => { if (l.level <= level) saved.done[l.id] = true; });
+    }
+    save();
+    renderRoad();
+  });
+  function openGame(level) {
+    show('game');
+    game.showSetup(level);
+  }
+  $('g-back').onclick = () => { game.gen++; clearTimeout(game.pending); renderHome(); };
+
   function openLesson(id) {
     const ch = chapterOf(id);
     const lesson = ch.lessons.find((l) => l.id === id);
+    if (lesson.kind === 'game') { openGame(lesson.level); return; }
     $('done-panel').hidden = true;
     $('panel-main').hidden = false;
     $('ltitle').textContent = `${ch.no}-${ch.lessons.indexOf(lesson) + 1} ${lesson.title}`;
@@ -108,7 +125,8 @@
     $('done-msg').textContent = `「${lesson.title}」クリア！`;
     $('done-next').hidden = !nx;
     if (nx) {
-      $('done-next').textContent = `次へ：${nx.title}`;
+      const nch = chapterOf(nx.id);
+      $('done-next').textContent = nch.no !== chapterOf(lesson.id).no ? `第${nch.no}章「${nch.title}」へ進む` : `次へ：${nx.title}`;
       $('done-next').onclick = () => openLesson(nx.id);
     }
   }
@@ -120,11 +138,11 @@
   $('done-home').onclick = () => renderHome();
   $('wipe').onclick = () => { $('wipe-confirm').hidden = false; };
   $('wipe-no').onclick = () => { $('wipe-confirm').hidden = true; };
-  $('wipe-yes').onclick = () => { saved = { done: {} }; save(); $('wipe-confirm').hidden = true; renderHome(); };
+  $('wipe-yes').onclick = () => { saved = { done: {}, games: {} }; save(); $('wipe-confirm').hidden = true; renderHome(); };
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !$('next').hidden && !$('play').hidden) runner.next();
   });
 
-  window.SaruDebug = { runner, openLesson, saved: () => saved };
+  window.SaruDebug = { runner, game, openLesson, saved: () => saved };
   renderHome();
 })();

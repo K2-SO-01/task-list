@@ -10,9 +10,12 @@ index.html をブラウザで開くだけで遊べます（ネット接続なし
   js/mini.js          「★を取れ」練習用のミニルール
   js/runner.js        レッスンの進行
   js/app.js           メニューと進み具合の保存
+  js/engine.js        Stockfish（AI）の窓口
+  js/game.js          第6章 実戦モード
   js/lessons/         各章の問題データ
-  js/vendor/          chess.js（ルール判定ライブラリ）
+  js/vendor/          chess.js（ルール判定）／stockfish-asm.js（AI）
 
 素材
   駒の絵: Colin M.L. Burnett (CC BY-SA 3.0)
   chess.js: Jeff Hlywa (BSD-2-Clause)
+  Stockfish.js 19 (asm版): GPLv3（js/vendor/stockfish-LICENSE.txt）
