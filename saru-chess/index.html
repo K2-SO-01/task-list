@@ -20,6 +20,21 @@
   <div id="home" class="home">
     <div id="continue" class="continue"></div>
     <div id="chapters" class="chapters"></div>
+    <section class="savebox" aria-label="セーブ">
+      <h2>セーブ</h2>
+      <p class="save-status" id="save-status"></p>
+      <div class="code-row">
+        <span class="code-label">復活の呪文</span>
+        <code class="save-code" id="save-code"></code>
+        <button class="btn small" id="code-copy">コピー</button>
+      </div>
+      <p class="code-note">進むたびに呪文が変わる。たまにメモしておけば、記録が消えても入れ直すだけで戻せる。</p>
+      <form class="code-form" id="code-form">
+        <input id="code-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例：ABC-DEF-GHJ" aria-label="復活の呪文を入力">
+        <button class="btn small" type="submit">復活</button>
+      </form>
+      <p class="code-msg" id="code-msg" aria-live="polite"></p>
+    </section>
     <div class="foot">
       <button class="btn ghost small" id="wipe">進み具合をリセット</button>
       <div id="wipe-confirm" class="confirm" hidden>
@@ -120,6 +135,7 @@
 <script src="js/lessons/tactics.js"></script>
 <script src="js/lessons/endgame.js"></script>
 <script src="js/lessons/play.js"></script>
+<script src="js/storage.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

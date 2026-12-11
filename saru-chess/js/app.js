@@ -1,23 +1,17 @@
 // 画面の切り替えと進み具合の保存
 (function () {
-  const KEY = 'saruchess.v1';
-
-  // ---- 保存 ----
-  let saved = { done: {} };
-  try { saved = JSON.parse(localStorage.getItem(KEY)) || saved; } catch (e) { /* 保存できない環境でも動かす */ }
-  if (!saved.done) saved.done = {};
-  if (!saved.games) saved.games = {};
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* noop */ } };
+  // ---- 保存（storage.js） ----
+  const save = () => Store.save();
 
   const $ = (id) => document.getElementById(id);
   const chapters = window.CHAPTERS.slice().sort((a, b) => a.no - b.no);
   const PLAN = chapters.map((c) => ({ no: c.no, short: c.short }));
-  const chapterDone = (ch) => ch.lessons.filter((l) => saved.done[l.id]).length;
+  const chapterDone = (ch) => ch.lessons.filter((l) => Store.data.done[l.id]).length;
   const chapterOf = (lessonId) => chapters.find((c) => c.lessons.some((l) => l.id === lessonId));
 
   // 今やるべきレッスン
   function nextLesson() {
-    for (const ch of chapters) for (const l of ch.lessons) if (!saved.done[l.id]) return l;
+    for (const ch of chapters) for (const l of ch.lessons) if (!Store.data.done[l.id]) return l;
     return null;
   }
 
@@ -54,10 +48,10 @@
       }
       const d = chapterDone(ch);
       const items = ch.lessons.map((l, i) => {
-        const st = saved.done[l.id] ? 'done' : cur && cur.id === l.id ? 'now' : '';
+        const st = Store.data.done[l.id] ? 'done' : cur && cur.id === l.id ? 'now' : '';
         let desc = l.desc;
         if (l.kind === 'game') {
-          const st2 = saved.games[l.level];
+          const st2 = Store.data.games[l.level];
           if (st2) desc += `（${st2.w}勝${st2.l}敗${st2.d ? st2.d + '分' : ''}）`;
         }
         return `<li><button class="lesson ${st}" data-id="${l.id}"><span class="mark"></span><span class="lt">${i + 1}. ${l.title}</span><span class="ld">${desc}</span></button></li>`;
@@ -66,6 +60,7 @@
         <div class="bar"><i style="width:${(d / ch.lessons.length) * 100}%"></i></div><ol class="lessons">${items}</ol></section>`;
     }).join('');
     document.querySelectorAll('.lesson').forEach((b) => { b.onclick = () => openLesson(b.dataset.id); });
+    renderSave();
     show('home');
   }
 
@@ -91,10 +86,10 @@
 
   // ---- 実戦 ----
   const game = new Game((level, result) => {
-    const st = saved.games[level] || (saved.games[level] = { w: 0, l: 0, d: 0 });
+    const st = Store.data.games[level] || (Store.data.games[level] = { w: 0, l: 0, d: 0 });
     st[{ win: 'w', lose: 'l', draw: 'd' }[result]]++;
     if (result === 'win') {
-      chapters.find((c) => c.id === 'play').lessons.forEach((l) => { if (l.level <= level) saved.done[l.id] = true; });
+      chapters.find((c) => c.id === 'play').lessons.forEach((l) => { if (l.level <= level) Store.data.done[l.id] = true; });
     }
     save();
     renderRoad();
@@ -118,7 +113,7 @@
 
   function finishLesson(lesson) {
     if (window.Sound) Sound.play('clear');
-    saved.done[lesson.id] = true;
+    Store.data.done[lesson.id] = true;
     save();
     renderRoad();
     const nx = nextLesson();
@@ -140,11 +135,37 @@
   $('done-home').onclick = () => renderHome();
   $('wipe').onclick = () => { $('wipe-confirm').hidden = false; };
   $('wipe-no').onclick = () => { $('wipe-confirm').hidden = true; };
-  $('wipe-yes').onclick = () => { saved = { done: {}, games: {} }; save(); $('wipe-confirm').hidden = true; renderHome(); };
+  $('wipe-yes').onclick = () => { Store.reset(); $('wipe-confirm').hidden = true; renderHome(); };
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !$('next').hidden && !$('play').hidden) runner.next();
   });
 
-  window.SaruDebug = { runner, game, openLesson, saved: () => saved };
+  // ---- セーブ欄 ----
+  function renderSave() {
+    const st = { connecting: 'クラウドに接続中…', on: 'この端末＋あなたのClaudeアカウントに自動保存中。別の端末や、この端末の記録が消えても続きから遊べる。', off: 'この端末にだけ保存中。消えたときのために、下の「復活の呪文」をメモしておこう。' }[Store.cloud];
+    $('save-status').textContent = st;
+    $('save-status').className = 'save-status ' + Store.cloud;
+    $('save-code').textContent = Store.code();
+  }
+  $('code-copy').onclick = () => {
+    const t = Store.code();
+    Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(
+      () => { $('code-msg').textContent = 'コピーした。メモ帳などに貼っておこう。'; },
+      () => { $('code-msg').textContent = 'コピーできなかった。紙に書き写しておこう。'; });
+  };
+  $('code-form').onsubmit = (e) => {
+    e.preventDefault();
+    const n = Store.restore($('code-input').value);
+    $('code-msg').textContent = n < 0 ? '呪文が違うみたい。もう一度確かめて。' : `復活！${n}レッスン分の記録を戻した。`;
+    if (n >= 0) $('code-input').value = '';
+  };
+  Store.onChange(() => {
+    renderRoad();
+    if (!$('home').hidden) renderHome();
+    else renderSave();
+  });
+  Store.connect();
+
+  window.SaruDebug = { runner, game, openLesson, saved: () => Store.data };
   renderHome();
 })();
