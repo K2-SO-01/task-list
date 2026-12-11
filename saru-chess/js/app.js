@@ -9,11 +9,18 @@
   const chapterDone = (ch) => ch.lessons.filter((l) => Store.data.done[l.id]).length;
   const chapterOf = (lessonId) => chapters.find((c) => c.lessons.some((l) => l.id === lessonId));
 
-  // 今やるべきレッスン
+  const ORDER = chapters.flatMap((c) => c.lessons);
+  const firstUndone = () => ORDER.find((l) => !Store.data.done[l.id]) || null;
+  // あるレッスンのすぐ次（順番どおり）
+  const after = (id) => ORDER[ORDER.findIndex((l) => l.id === id) + 1] || null;
+  // 今やるべきレッスン：最後にクリアしたレッスンの次。なければ、まだやってない最初のレッスン
   function nextLesson() {
-    for (const ch of chapters) for (const l of ch.lessons) if (!Store.data.done[l.id]) return l;
-    return null;
+    const last = Store.data.last;
+    const nx = last && after(last.id);
+    if (nx && ORDER.some((l) => !Store.data.done[l.id])) return nx;
+    return firstUndone();
   }
+  const markLast = (id) => { Store.data.last = { id, t: Date.now() }; };
 
   // ---- 上部の進み具合バー ----
   function renderRoad() {
@@ -89,7 +96,10 @@
     const st = Store.data.games[level] || (Store.data.games[level] = { w: 0, l: 0, d: 0 });
     st[{ win: 'w', lose: 'l', draw: 'd' }[result]]++;
     if (result === 'win') {
-      chapters.find((c) => c.id === 'play').lessons.forEach((l) => { if (l.level <= level) Store.data.done[l.id] = true; });
+      const gl = chapters.find((c) => c.id === 'play').lessons;
+      gl.forEach((l) => { if (l.level <= level) Store.data.done[l.id] = true; });
+      const me = gl.find((l) => l.level === level);
+      if (me) markLast(me.id);
     }
     save();
     renderRoad();
@@ -114,9 +124,11 @@
   function finishLesson(lesson) {
     if (window.Sound) Sound.play('clear');
     Store.data.done[lesson.id] = true;
+    markLast(lesson.id);
     save();
     renderRoad();
-    const nx = nextLesson();
+    // 今やったレッスンのすぐ次へ。最後まで来たら、飛ばしたレッスンへ
+    const nx = after(lesson.id) || firstUndone();
     $('panel-main').hidden = true;
     $('done-panel').hidden = false;
     $('done-msg').textContent = `「${lesson.title}」クリア！`;

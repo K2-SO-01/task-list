@@ -4,13 +4,15 @@
   const KEY = 'saruchess.v1';
   const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; // 見間違えやすい 0 O 1 I は使わない
 
-  const empty = () => ({ done: {}, games: {}, epoch: 0 });
+  const empty = () => ({ done: {}, games: {}, epoch: 0, last: null });
   const tidy = (d) => {
     const o = d && typeof d === 'object' ? d : {};
     return {
       done: o.done && typeof o.done === 'object' ? Object.assign({}, o.done) : {},
       games: o.games && typeof o.games === 'object' ? JSON.parse(JSON.stringify(o.games)) : {},
       epoch: typeof o.epoch === 'number' ? o.epoch : 0,
+      // 最後にクリアしたレッスン（「続きから」の目印）
+      last: o.last && typeof o.last.id === 'string' && typeof o.last.t === 'number' ? { id: o.last.id, t: o.last.t } : null,
     };
   };
 
@@ -18,7 +20,8 @@
   function merge(a, b) {
     a = tidy(a); b = tidy(b);
     if (a.epoch !== b.epoch) return a.epoch > b.epoch ? a : b;
-    const out = { done: Object.assign({}, a.done, b.done), games: {}, epoch: a.epoch };
+    const last = !a.last ? b.last : !b.last ? a.last : a.last.t >= b.last.t ? a.last : b.last;
+    const out = { done: Object.assign({}, a.done, b.done), games: {}, epoch: a.epoch, last };
     new Set(Object.keys(a.games).concat(Object.keys(b.games))).forEach((lv) => {
       const x = a.games[lv] || {}, y = b.games[lv] || {};
       out.games[lv] = { w: Math.max(x.w || 0, y.w || 0), l: Math.max(x.l || 0, y.l || 0), d: Math.max(x.d || 0, y.d || 0) };
@@ -125,7 +128,7 @@
       let sum = 7;
       for (let k = 0; k < n; k++) sum = (sum * 31 + vals[k] + k * 5) % 32;
       if (sum !== vals[n]) return -1;
-      const restored = { done: {}, games: this.data.games, epoch: this.data.epoch };
+      const restored = { done: {}, games: this.data.games, epoch: this.data.epoch, last: this.data.last };
       ids.forEach((id, i) => {
         const v = vals[Math.floor(i / 5)];
         if ((v >> (4 - (i % 5))) & 1) restored.done[id] = true;
