@@ -30,6 +30,12 @@
       this.onSquareClick = null; // (sq) => void （クリック問題用）
       this.interactive = false;
       this.build();
+      // 入力の受付は1回だけ登録する（盤を作り直しても増えない）
+      this.el.addEventListener('pointerdown', (e) => this.handleDown(e));
+      window.addEventListener('pointermove', (e) => this.handleMoveEvt(e));
+      window.addEventListener('pointerup', (e) => this.handleUp(e));
+      window.addEventListener('pointercancel', () => this.cancelDrag());
+      this.el.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
     build() {
@@ -65,10 +71,6 @@
           this.sqEls[sq] = d;
         }
       }
-      this.el.addEventListener('pointerdown', (e) => this.handleDown(e));
-      window.addEventListener('pointermove', (e) => this.handleMoveEvt(e));
-      window.addEventListener('pointerup', (e) => this.handleUp(e));
-      this.el.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
     setOrientation(o) {
@@ -120,6 +122,12 @@
           this.pcLayer.appendChild(el);
           newEls[sq] = el;
         }
+      }
+      if (animate && window.Sound) {
+        const moved = Object.keys(pos).some((sq) => this.pos[sq] !== pos[sq]);
+        const captured = Object.keys(leftover).length > 0;
+        if (captured) window.Sound.play('capture');
+        else if (moved) window.Sound.play('move');
       }
       for (const sq in leftover) {
         const el = leftover[sq];
@@ -189,8 +197,11 @@
         this.onSquareClick(sq);
         return;
       }
-      if (!this.interactive) return;
       e.preventDefault();
+      if (!this.interactive) {
+        if (this.pos[sq]) this.nope(sq);
+        return;
+      }
       // 選択中で行き先をクリック → 移動
       if (this.selected && this.dests.includes(sq)) {
         const from = this.selected;
@@ -201,32 +212,65 @@
       if (this.pos[sq] && this.canSelect(sq)) {
         const wasSelected = this.selected === sq;
         this.select(sq);
-        this.drag = { from: sq, startX: e.clientX, startY: e.clientY, moved: false, wasSelected };
+        this.drag = { from: sq, startX: e.clientX, startY: e.clientY, moved: false, wasSelected, touch: e.pointerType !== 'mouse' };
         return;
       }
+      if (this.pos[sq]) this.nope(sq);
       this.clearSelection();
+    }
+
+    // 動かせない駒を触ったら、ぷるっと震わせる
+    nope(sq) {
+      const el = this.pieceEls[sq];
+      if (!el) return;
+      el.classList.remove('nope');
+      void el.offsetWidth;
+      el.classList.add('nope');
+      setTimeout(() => el.classList.remove('nope'), 350);
+    }
+
+    setOver(sq) {
+      if (this.overSq === sq) return;
+      if (this.overSq && this.sqEls[this.overSq]) this.sqEls[this.overSq].classList.remove('over');
+      this.overSq = sq;
+      if (sq && this.sqEls[sq]) this.sqEls[sq].classList.add('over');
+    }
+
+    cancelDrag() {
+      if (!this.drag) return;
+      const el = this.pieceEls[this.drag.from];
+      if (el) { el.classList.remove('dragging'); this.placeEl(el, this.drag.from); }
+      this.drag = null;
+      this.setOver(null);
     }
 
     handleMoveEvt(e) {
       if (!this.drag) return;
       const d = this.drag;
-      if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 5) return;
+      // 指のブレをドラッグと勘違いしないよう、指は少し大きめに動いてから
+      if (!d.moved && Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < (d.touch ? 10 : 5)) return;
       d.moved = true;
       const el = this.pieceEls[d.from];
       if (!el) return;
       const rect = this.el.getBoundingClientRect();
       const size = rect.width / 8;
       el.classList.add('dragging');
+      if (d.touch) el.classList.add('lift');
       const px = ((e.clientX - rect.left - size / 2) / size) * 100;
-      const py = ((e.clientY - rect.top - size / 2) / size) * 100;
-      el.style.transform = `translate(${px}%, ${py}%)`;
+      // 指で隠れないよう、タッチのときは駒を指より上に浮かせる
+      const py = ((e.clientY - rect.top - size / 2) / size) * 100 - (d.touch ? 55 : 0);
+      el.style.transform = `translate(${px}%, ${py}%)` + (d.touch ? ' scale(1.35)' : '');
+      const over = this.eventSq(e);
+      this.setOver(over && this.dests.includes(over) ? over : null);
     }
 
     handleUp(e) {
       if (!this.drag) return;
       const d = this.drag;
       this.drag = null;
+      this.setOver(null);
       const el = this.pieceEls[d.from];
+      if (el) el.classList.remove('lift');
       if (!d.moved) {
         // 同じ駒をもう一度クリックしたら選択解除
         if (d.wasSelected) this.clearSelection();

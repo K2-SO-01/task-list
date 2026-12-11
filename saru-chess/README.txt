@@ -13,7 +13,8 @@ index.html をブラウザで開くだけで遊べます（ネット接続なし
   js/engine.js        Stockfish（AI）の窓口
   js/game.js          第6章 実戦モード
   js/lessons/         各章の問題データ
-  js/vendor/          chess.js（ルール判定）／stockfish-asm.js（AI）
+  js/vendor/          chess.js（ルール判定）／stockfish-wasm.js（AI・速い版）／stockfish-asm.js（AI・予備）
+  js/sound.js         効果音
 
 素材
   駒の絵: Colin M.L. Burnett (CC BY-SA 3.0)

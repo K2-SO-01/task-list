@@ -73,6 +73,7 @@
     $('home').hidden = view !== 'home';
     $('play').hidden = view !== 'play';
     $('game').hidden = view !== 'game';
+    document.body.classList.toggle('in-play', view !== 'home');
     window.scrollTo(0, 0);
   }
 
@@ -116,6 +117,7 @@
   }
 
   function finishLesson(lesson) {
+    if (window.Sound) Sound.play('clear');
     saved.done[lesson.id] = true;
     save();
     renderRoad();

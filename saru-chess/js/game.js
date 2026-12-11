@@ -160,7 +160,7 @@
       this.setWarn(warn.slice(0, 4));
       this.board.interactive = true;
       this.cur = null;
-      engine.analyze(fen, { depth: 9, movetime: 1200 }).then((r) => {
+      engine.analyze(fen, { depth: 13, movetime: 1200 }).then((r) => {
         if (g !== this.gen || fen !== this.chess.fen()) return;
         this.cur = { score: r.lines[0] ? r.lines[0].score : 0, best: r.best };
       });
@@ -187,7 +187,7 @@
       let before = this.cur;
       if (!before) {
         this.status('判定中…');
-        const r = await engine.analyze(fenBefore, { depth: 9, movetime: 1000 });
+        const r = await engine.analyze(fenBefore, { depth: 13, movetime: 1000 });
         if (g !== this.gen) return;
         before = { score: r.lines[0] ? r.lines[0].score : 0, best: r.best };
       }
@@ -199,11 +199,11 @@
       const warn = hanging(this.chess, this.user).map((p) => ['danger', `今の手で${NAMES[p.type]}（${p.square}）がタダで取られる状態に！「待った」もできる`]);
       this.setWarn(warn.slice(0, 3));
       this.status('AIが考え中…');
-      const r = await engine.analyze(this.chess.fen(), { depth: 9, multipv: 4, movetime: 1500 });
+      const r = await engine.analyze(this.chess.fen(), { depth: 13, multipv: 4, movetime: 1500 });
       if (g !== this.gen) return;
       this.judgeLast(entry, r);
       // 悪手のときは少し待って、待ったのチャンスを与える
-      const wait = entry.judge && entry.judge.cls === 'blunder' ? 1600 : 500;
+      const wait = entry.judge && entry.judge.cls === 'blunder' ? 1500 : 450;
       this.pending = setTimeout(() => { if (g === this.gen) this.aiMove(r); }, wait);
     }
 
@@ -228,7 +228,7 @@
       const g = ++this.gen;
       this.status('AIが考え中…');
       this.board.interactive = false;
-      engine.analyze(this.chess.fen(), { depth: 9, multipv: 4, movetime: 1500 }).then((r) => {
+      engine.analyze(this.chess.fen(), { depth: 13, multipv: 4, movetime: 1500 }).then((r) => {
         if (g === this.gen) this.aiMove(r);
       });
     }
@@ -296,7 +296,7 @@
       if (this.cur && this.cur.best) { show(this.cur.best); return; }
       this.status('考え中…');
       const fen = this.chess.fen();
-      engine.analyze(fen, { depth: 9, movetime: 1200 }).then((r) => {
+      engine.analyze(fen, { depth: 13, movetime: 1200 }).then((r) => {
         if (fen === this.chess.fen() && r.best) { show(r.best); this.status('あなたの番'); }
       });
     }
@@ -327,6 +327,7 @@
       const title = { win: 'あなたの勝ち！', lose: 'あなたの負け', draw: '引き分け' }[result];
       $('g-result').textContent = `${title}（${reason}）`;
       $('g-result').className = 'g-result ' + result;
+      if (window.Sound) Sound.play(result === 'win' ? 'clear' : result === 'lose' ? 'bad' : 'good');
       const mine = this.history.filter((e) => e.by === 'user' && e.judge);
       const cnt = (c) => mine.filter((e) => e.judge.cls === c).length;
       $('g-summary').textContent = `あなたの手：${mine.length}手　最善・良い手 ${cnt('best') + cnt('good')}／疑問手 ${cnt('dubious')}／悪手 ${cnt('blunder')}`;

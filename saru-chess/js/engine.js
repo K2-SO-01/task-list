@@ -17,26 +17,58 @@
       this.ready = null;
     }
 
+    // まず速い wasm 版、ダメなら asm 版で起動する
     start() {
       if (this.ready) return this.ready;
-      this.ready = (window.SF_SRC ? Promise.resolve() : loadScript('js/vendor/stockfish-asm.js')).then(() => {
-        const blob = new Blob(['(' + window.SF_SRC.toString() + ')()'], { type: 'application/javascript' });
-        this.w = new Worker(URL.createObjectURL(blob));
-        // 万一エンジンが落ちたら、待っている処理を空の結果で終わらせ、次回作り直す
-        this.w.onerror = (e) => {
+      const boot = this.kind === 'asm' ? this.boot('asm') : this.boot('wasm').catch(() => this.boot('asm'));
+      this.ready = boot.then(() => this.waitFor('isready', 'readyok'));
+      this.ready.catch(() => { this.ready = null; });
+      return this.ready;
+    }
+
+    boot(kind) {
+      const wasm = kind === 'wasm';
+      const have = wasm ? window.SF_WASM_SRC : window.SF_SRC;
+      const file = wasm ? 'js/vendor/stockfish-wasm.js' : 'js/vendor/stockfish-asm.js';
+      return (have ? Promise.resolve() : loadScript(file)).then(() => new Promise((res, rej) => {
+        const src = wasm
+          ? 'var __b=atob("' + window.SF_WASM_B64 + '"),__u=new Uint8Array(__b.length);for(var __i=0;__i<__b.length;__i++)__u[__i]=__b.charCodeAt(__i);'
+            + 'self.fetch=function(){return Promise.resolve(new Response(__u,{headers:{"Content-Type":"application/wasm"}}))};'
+            + '(' + window.SF_WASM_SRC.toString() + ')()'
+          : '(' + window.SF_SRC.toString() + ')()';
+        const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'application/javascript' })));
+        let booted = false;
+        const fail = (err) => { clearTimeout(timer); try { w.terminate(); } catch (e) { /* noop */ } rej(err); };
+        const timer = setTimeout(() => { if (!booted) fail(new Error('timeout')); }, 20000);
+        w.onerror = (e) => {
           if (e && e.preventDefault) e.preventDefault();
-          this.ready = null;
-          try { this.w.terminate(); } catch (err) { /* noop */ }
-          this.listeners.slice().forEach((fn) => fn('bestmove (none)'));
-          this.listeners = [];
+          if (!booted) fail(e);
+          else this.crash();
         };
-        this.w.onmessage = (e) => {
+        w.onmessage = (e) => {
           const line = typeof e.data === 'string' ? e.data : '';
+          if (!booted) {
+            if (line.startsWith('uciok')) {
+              booted = true;
+              clearTimeout(timer);
+              this.w = w;
+              this.kind = kind;
+              res();
+            }
+            return;
+          }
           this.listeners.slice().forEach((fn) => fn(line));
         };
-        return this.waitFor('uci', 'uciok');
-      }).then(() => this.waitFor('isready', 'readyok'));
-      return this.ready;
+        w.postMessage('uci');
+      }));
+    }
+
+    // 万一エンジンが落ちたら、待っている処理を空の結果で終わらせ、次回作り直す
+    crash() {
+      this.ready = null;
+      try { this.w.terminate(); } catch (err) { /* noop */ }
+      this.listeners.slice().forEach((fn) => fn('bestmove (none)'));
+      this.listeners = [];
     }
 
     send(cmd) { this.w.postMessage(cmd); }

@@ -60,6 +60,7 @@
     }
 
     succeed(msg, autoNext) {
+      if (window.Sound) setTimeout(() => Sound.play('good'), 120);
       this.done = true;
       this.board.interactive = false;
       this.board.onSquareClick = null;
@@ -69,6 +70,7 @@
     }
 
     fail(msg) {
+      if (window.Sound) Sound.play('bad');
       this.ui.setFeedback(msg, 'bad');
     }
 
@@ -235,7 +237,7 @@
         this.board.setPosition(chessToPos(this.chess));
         this.board.setMarks(this.baseMarks());
         this.board.interactive = true;
-      }, 1100);
+      }, 800);
     }
 
     moveHint() {
@@ -426,7 +428,7 @@
     else if (this.step.guided) msg = '光ってる手を指そう。';
     else msg = '違う。正しい手を光らせたよ。' + (L.notes[this.ply] ? ' ' + L.notes[this.ply] : '');
     this.fail(msg);
-    this.later(() => undoAll(1), 1000);
+    this.later(() => undoAll(1), 800);
   };
 
   Runner.prototype.lineFinish = function () {
