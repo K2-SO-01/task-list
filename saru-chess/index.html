@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>猿でも勝てるチェス</title>
+<meta name="claude:search" content="チェスを全く知らない人向けの入門練習ソフト。盤上で実際に駒を動かしながら、駒の動き、チェック、チェックメイト、キャスリング、アンパッサン、昇格を短いステップで覚える。進み具合はブラウザに保存され、上部の道のりで今どの章にいるか分かる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/pieces.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><h1>猿でも勝てるチェス</h1></div>
+  <ol class="road" id="road"></ol>
+</header>
+
+<main>
+  <div id="home" class="home">
+    <div id="continue" class="continue"></div>
+    <div id="chapters" class="chapters"></div>
+    <div class="foot">
+      <button class="btn ghost small" id="wipe">進み具合をリセット</button>
+      <div id="wipe-confirm" class="confirm" hidden>
+        本当に最初からやり直す？
+        <button class="btn small danger" id="wipe-yes">リセットする</button>
+        <button class="btn small ghost" id="wipe-no">やめる</button>
+      </div>
+      <p class="credit">駒の絵：Colin M.L. Burnett（CC BY-SA 3.0）／ルール判定：chess.js</p>
+    </div>
+  </div>
+
+  <div id="play" class="play" hidden>
+    <div class="board-wrap"><div id="board"></div></div>
+    <aside class="panel">
+      <div class="panel-head">
+        <button class="btn ghost small" id="back">← メニュー</button>
+        <h2 id="ltitle"></h2>
+      </div>
+      <div id="panel-main">
+        <div class="dots" id="dots"></div>
+        <p class="instr" id="instr"></p>
+        <p class="feedback" id="feedback"></p>
+        <div class="actions">
+          <button class="btn big" id="next" hidden>次へ ▶</button>
+          <button class="btn ghost" id="hint">ヒント</button>
+          <button class="btn ghost" id="reset">やり直す</button>
+        </div>
+      </div>
+      <div id="done-panel" class="done-panel" hidden>
+        <p class="done-msg" id="done-msg"></p>
+        <button class="btn big" id="done-next"></button>
+        <button class="btn ghost" id="done-home">メニューへ</button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script src="js/vendor/chess.min.js"></script>
+<script src="js/board.js"></script>
+<script src="js/mini.js"></script>
+<script src="js/runner.js"></script>
+<script src="js/lessons/rules.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
